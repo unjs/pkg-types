@@ -1,5 +1,5 @@
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "pathe";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { expectTypeOf } from "expect-type";
@@ -267,6 +267,33 @@ describe(".git/config", () => {
     expect(await resolveGitConfig(pathToFileURL(rFixture(".")).href)).to.equal(
       rFixture(".git/config"),
     );
+  });
+
+  it("resolveGitConfig (relative repository directory without JS entry point)", async () => {
+    const parentDir = await createTempFixtureDir();
+    const repoGitDir = join(parentDir, "repo", ".git");
+    await mkdir(repoGitDir, { recursive: true });
+    const configPath = resolve(repoGitDir, "config");
+    await writeFile(configPath, "[core]\n\trepositoryformatversion = 0\n", "utf8");
+    const prevCwd = process.cwd();
+    try {
+      expect(await resolveGitConfig("./repo", { from: parentDir })).to.equal(configPath);
+      expect(
+        await resolveGitConfig("./repo", {
+          from: pathToFileURL(join(parentDir, "script.mjs")).href,
+        }),
+      ).to.equal(configPath);
+      expect(await resolveGitConfig("repo", { from: parentDir })).to.equal(configPath);
+      expect(await readGitConfig("./repo", { from: parentDir })).toMatchObject({
+        core: { repositoryformatversion: "0" },
+      });
+
+      process.chdir(parentDir);
+      expect(await resolveGitConfig("./repo")).to.equal(configPath);
+    } finally {
+      process.chdir(prevCwd);
+      await rm(parentDir, { force: true, recursive: true });
+    }
   });
 
   it("readGitConfig", async () => {
