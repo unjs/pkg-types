@@ -1,5 +1,5 @@
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "pathe";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { expectTypeOf } from "expect-type";
@@ -129,6 +129,21 @@ describe("package.json", () => {
       normalizeWinLines,
     );
     expect(newContent).toBe(originalContent);
+  });
+
+  it("preserves symlink target package resolution for relative module files", async () => {
+    const appDir = join(tempDir, "app");
+    const depDir = join(tempDir, "dependency");
+    await mkdir(appDir, { recursive: true });
+    await mkdir(depDir, { recursive: true });
+    await writeFile(join(appDir, "package.json"), JSON.stringify({ name: "app" }), "utf8");
+    const depPkg = resolve(await realpath(depDir), "package.json");
+    await writeFile(join(depDir, "package.json"), JSON.stringify({ name: "dep" }), "utf8");
+    const targetEntry = join(depDir, "index.mjs");
+    await writeFile(targetEntry, "export default 1;\n", "utf8");
+    await symlink(targetEntry, join(appDir, "entry.mjs"), "file");
+
+    expect(await findPackage("./entry.mjs", { from: appDir })).to.equal(depPkg);
   });
 });
 

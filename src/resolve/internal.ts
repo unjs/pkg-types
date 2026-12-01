@@ -1,4 +1,4 @@
-import { existsSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolveModulePath } from "exsolve";
 import { dirname, extname, isAbsolute, normalize, resolve } from "pathe";
@@ -33,7 +33,7 @@ export function _resolvePath(id: URL | string, opts: ResolveOptions = {}) {
 
   if (id === "." || id === ".." || /^\.\.?[\\/]/.test(id)) {
     const relPath = resolve(_resolveBaseDir(opts), id);
-    if (existsSync(relPath)) {
+    if (statSync(relPath, { throwIfNoEntry: false })?.isDirectory()) {
       return relPath;
     }
     const resolved = resolveModulePath(id, {
