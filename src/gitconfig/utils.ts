@@ -1,9 +1,8 @@
 import type { GitConfig } from "./types";
-import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { isAbsolute, resolve } from "pathe";
 import { findNearestFile } from "../resolve/utils";
-import { _resolveBaseDir, _resolvePath } from "../resolve/internal";
+import { _resolveBaseDirs, _resolvePath, _tryExists } from "../resolve/internal";
 import { parseINI, stringifyINI } from "confbox/ini";
 import type { ResolveOptions } from "../resolve/types";
 
@@ -30,8 +29,11 @@ export async function resolveGitConfig(
     dir !== ".." &&
     !/^\.\.?[\\/]/.test(dir)
   ) {
-    const candidate = resolve(_resolveBaseDir(opts), dir);
-    startingFrom = existsSync(candidate)
+    const baseDirs = _resolveBaseDirs(opts);
+    const candidate =
+      baseDirs.map((base) => resolve(base, dir)).find((item) => _tryExists(item)) ??
+      resolve(baseDirs[0]!, dir);
+    startingFrom = _tryExists(candidate)
       ? candidate
       : _resolvePath(dir, { ...opts, try: true }) || candidate;
   } else {
