@@ -1,7 +1,8 @@
 import type { GitConfig } from "./types";
 import { readFile, writeFile } from "node:fs/promises";
+import { isAbsolute, resolve } from "pathe";
 import { findNearestFile } from "../resolve/utils";
-import { _resolvePath } from "../resolve/internal";
+import { _resolveBaseDirs, _resolvePath, _tryExists } from "../resolve/internal";
 import { parseINI, stringifyINI } from "confbox/ini";
 import type { ResolveOptions } from "../resolve/types";
 
@@ -15,17 +16,39 @@ export function defineGitConfig(config: GitConfig): GitConfig {
 /**
  * Finds closest `.git/config` file.
  */
-export async function resolveGitConfig(dir: string, opts?: ResolveOptions): Promise<string> {
+export async function resolveGitConfig(
+  dir: URL | string = ".",
+  opts?: ResolveOptions,
+): Promise<string> {
+  let startingFrom: string;
+  if (
+    typeof dir === "string" &&
+    !dir.startsWith("file://") &&
+    !isAbsolute(dir) &&
+    dir !== "." &&
+    dir !== ".." &&
+    !/^\.\.?[\\/]/.test(dir)
+  ) {
+    const baseDirs = _resolveBaseDirs(opts);
+    const candidate =
+      baseDirs.map((base) => resolve(base, dir)).find((item) => _tryExists(item)) ??
+      resolve(baseDirs[0]!, dir);
+    startingFrom = _tryExists(candidate)
+      ? candidate
+      : _resolvePath(dir, { ...opts, try: true }) || candidate;
+  } else {
+    startingFrom = _resolvePath(dir, opts);
+  }
   return findNearestFile(".git/config", {
     ...opts,
-    startingFrom: _resolvePath(dir, opts),
+    startingFrom,
   });
 }
 
 /**
  * Finds and reads closest `.git/config` file into a JS object.
  */
-export async function readGitConfig(dir: string, opts?: ResolveOptions) {
+export async function readGitConfig(dir: URL | string = ".", opts?: ResolveOptions) {
   const path = await resolveGitConfig(dir, opts);
   const ini = await readFile(path, "utf8");
   return parseGitConfig(ini);
