@@ -32,14 +32,18 @@ function _toBaseDir(rawFrom: URL | string | undefined): string {
   if (!rawFrom) {
     return resolve(".");
   }
-  const fromPath =
-    rawFrom instanceof URL || rawFrom.startsWith("file://") ? fileURLToPath(rawFrom) : rawFrom;
+  const isFileUrl = rawFrom instanceof URL || rawFrom.startsWith("file://");
+  const fromPath = isFileUrl ? fileURLToPath(rawFrom) : rawFrom;
   const full = resolve(fromPath);
   if (_tryIsFile(full)) {
     return dirname(full);
   }
   if (_tryIsDirectory(full)) {
     return full;
+  }
+  if (isFileUrl) {
+    const rawHref = rawFrom instanceof URL ? rawFrom.href : rawFrom;
+    return rawHref.endsWith("/") ? full : dirname(full);
   }
   return extname(full) ? dirname(full) : full;
 }

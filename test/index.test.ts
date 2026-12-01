@@ -298,6 +298,11 @@ describe(".git/config", () => {
           from: pathToFileURL(join(parentDir, "script.mjs")).href,
         }),
       ).to.equal(configPath);
+      expect(
+        await resolveGitConfig("./repo", {
+          from: pathToFileURL(join(parentDir, "runner")).href,
+        }),
+      ).to.equal(configPath);
       expect(await resolveGitConfig("repo", { from: parentDir })).to.equal(configPath);
       expect(await readGitConfig("./repo", { from: parentDir })).toMatchObject({
         core: { repositoryformatversion: "0" },
