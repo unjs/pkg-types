@@ -383,6 +383,25 @@ path = vendor\lib
     expect(parseGitConfig(ini)).toEqual({ remote: { "": { url: "u" } } });
     expect(stringifyGitConfig(parseGitConfig(ini))).toBe(ini);
   });
+
+  it("roundtrips a section name containing a hyphen", () => {
+    const ini = '[my-tool "MyRemote"]\nurl = u\n';
+
+    expect(parseGitConfig(ini)).toEqual({ "my-tool": { MyRemote: { url: "u" } } });
+    expect(stringifyGitConfig(parseGitConfig(ini))).toBe(ini);
+  });
+
+  it("parses subsection headers with extra whitespace and trailing comments", () => {
+    expect(parseGitConfig('  [remote "origin"] # comment\nurl = u\n')).toEqual({
+      remote: { origin: { url: "u" } },
+    });
+    expect(parseGitConfig('[remote "origin"] ; comment\nurl = u\n')).toEqual({
+      remote: { origin: { url: "u" } },
+    });
+    expect(parseGitConfig('[remote\t"origin"]\nurl = u\n')).toEqual({
+      remote: { origin: { url: "u" } },
+    });
+  });
 });
 
 describe("updatePackage", () => {

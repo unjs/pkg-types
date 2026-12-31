@@ -65,7 +65,9 @@ const _isSubsection = (value: unknown): value is Record<string, unknown> =>
 export function parseGitConfig(ini: string): GitConfig {
   return parseINI(
     ini.replaceAll(
-      /^\[(\w+) "(.*)"\]$/gm,
+      // Section names may contain hyphens, and git allows leading
+      // whitespace and a trailing comment on a section header.
+      /^[^\S\r\n]*\[([\w-]+)[^\S\r\n]+"((?:\\.|[^"\\])*)"\][^\S\r\n]*(?:[;#].*)?$/gm,
       (_, section, subsection) =>
         `[${section}.${_escapeINISection(_unescapeGitSubsection(subsection))}]`,
     ),
@@ -90,7 +92,7 @@ export function stringifyGitConfig(config: GitConfig): string {
   }
 
   return stringifyINI(encoded).replaceAll(
-    /^\[(\w+)\.(.*)\]$/gm,
+    /^\[([\w-]+)\.(.*)\]$/gm,
     (_, section, subsection) =>
       `[${section} "${_escapeGitSubsection(_decodeINISection(subsection))}"]`,
   );
